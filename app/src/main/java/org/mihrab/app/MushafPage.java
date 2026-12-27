@@ -37,6 +37,8 @@ final class MushafPage extends View {
     private static JSONObject pages;
     private static final HashMap<Integer, Typeface> pageFonts = new HashMap<>();
     private static Typeface bsml;
+    private static Typeface harmattan;
+    private static Typeface amiri;
     private static android.graphics.Bitmap frameBmp;
     private static android.graphics.Bitmap bannerBmp;
 
@@ -92,6 +94,22 @@ final class MushafPage extends View {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static Typeface harmattanFont(Context context) {
+        if (harmattan == null) {
+            try { harmattan = Typeface.createFromAsset(context.getAssets(), "mushaf/Harmattan.ttf"); }
+            catch (Exception e) { harmattan = Typeface.SANS_SERIF; }
+        }
+        return harmattan;
+    }
+
+    private static Typeface amiriFont(Context context) {
+        if (amiri == null) {
+            try { amiri = Typeface.createFromAsset(context.getAssets(), "mushaf/AmiriQuran.ttf"); }
+            catch (Exception e) { amiri = Typeface.SANS_SERIF; }
+        }
+        return amiri;
     }
 
     private static Typeface bsmlFont(Context context) {
@@ -247,10 +265,25 @@ final class MushafPage extends View {
             if (kind == 1) {
                 float bh = 72.8f * u;
                 if (bannerBmp != null) c.drawBitmap(bannerBmp, null, new RectF(left, y, right, y + bh), null);
-                bs.setColor(Color.parseColor("#07200F"));
-                bs.setTextSize(26 * u);
-                String code = surahGlyph(headNames.get(i));
-                c.drawText(code, (left + right) / 2f - bs.measureText(code) / 2f, y + bh / 2f + 9 * u, bs);
+                float sx = (right - left) / 680f, sy = bh / 76f;
+                int surahNo = surahNumber(headNames.get(i));
+                Paint namePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                namePaint.setTypeface(harmattanFont(getContext()));
+                namePaint.setColor(Color.parseColor("#07200F"));
+                namePaint.setTextSize(24 * sy);
+                namePaint.setTextAlign(Paint.Align.CENTER);
+                String nm = headNames.get(i);
+                String phrase = nm.replaceAll("[\u064B-\u0652\u0670]", "").startsWith("سورة") ? nm : "سُورَةُ " + nm;
+                c.drawText(phrase, left + 340 * sx, y + 44 * sy, namePaint);
+                Paint numPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                numPaint.setTypeface(amiriFont(getContext()));
+                numPaint.setColor(Color.parseColor("#F6E6BB"));
+                numPaint.setTextSize(15 * sy);
+                numPaint.setTextAlign(Paint.Align.CENTER);
+                if (surahNo > 0) {
+                    c.drawText(digits(surahNo), left + 112 * sx, y + 36 * sy, numPaint);
+                    c.drawText(digits(ayahCount(surahNo)), left + 568 * sx, y + 40 * sy, numPaint);
+                }
                 y += bh;
                 continue;
             }
@@ -287,6 +320,23 @@ final class MushafPage extends View {
         ui.setTextSize(17 * u);
         String num = digits(page);
         c.drawText(num, w / 2f - ui.measureText(num) / 2f, 968 * u, ui);
+    }
+
+    private int surahNumber(String name) {
+        for (int i = 1; i <= 114; i++) if (QuranText.nameOf(getContext(), i).equals(name)) return i;
+        return 0;
+    }
+
+    private int ayahCount(int surah) {
+        try {
+            JSONArray all = new JSONArray(readAll(getContext().getAssets().open("surahs.json")));
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject o = all.getJSONObject(i);
+                if (o.getInt("n") == surah) return o.getInt("ayahs");
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
     }
 
     private String surahGlyph(String name) {
