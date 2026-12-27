@@ -95,11 +95,13 @@ public class MainActivity extends Activity {
         return out;
     }
     private ArrayList<String> fetchRemote(Passage p)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL("https://api.alquran.cloud/v1/surah/"+p.s+"/quran-uthmani").openConnection();c.setConnectTimeout(7000);c.setReadTimeout(10000);try{if(c.getResponseCode()!=200)throw new IOException("HTTP");JSONObject j;try(InputStream in=c.getInputStream()){j=new JSONObject(read(in));}JSONObject d=j.getJSONObject("data");if(j.getInt("code")!=200||d.getInt("number")!=p.s||!d.getJSONObject("edition").getString("identifier").equals("quran-uthmani"))throw new IOException("edition");JSONArray a=d.getJSONArray("ayahs");ArrayList<String> out=new ArrayList<>();for(int i=0;i<a.length();i++){JSONObject v=a.getJSONObject(i);int n=v.getInt("numberInSurah");if(n>=p.a&&n<=p.b){String text=v.getString("text");if(n!=p.a+out.size()||text.trim().isEmpty())throw new IOException("verse");out.add(text);}}if(out.size()!=p.count())throw new IOException("count");return out;}finally{c.disconnect();}}
+    private String buildLabel(){try{return "نسخة "+getPackageManager().getPackageInfo(getPackageName(),0).versionName+" ("+getPackageManager().getPackageInfo(getPackageName(),0).versionCode+")";}catch(Exception e){return "نسخة 0.1.1 (2)";}}
     private void open(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(this,"لا يوجد تطبيق لفتح الرابط",Toast.LENGTH_SHORT).show();}}
     private void showMushafPage(int page){colors();root=vertical();root.setBackgroundColor(paper);setContentView(root);
         LinearLayout header=horizontal();header.setPadding(dp(12),dp(5),dp(12),dp(5));
         weight(header,action("→ العودة إلى المقطع",()->{if(current!=null)showPassage(current);else render();}));
-        header.addView(action(dark?"فاتح":"ليلي",()->{dark=!dark;showMushafPage(page);}));add(root,header);divider(root);
+        header.addView(action(dark?"فاتح":"ليلي",()->{dark=!dark;showMushafPage(page);}));
+        header.addView(text(buildLabel(),10,muted,false));add(root,header);divider(root);
         float density=getResources().getDisplayMetrics().density;
         View real=MushafPage.available(this)?new MushafPage(this,page,ink,accent):null;
         ScrollView sc=new ScrollView(this);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
