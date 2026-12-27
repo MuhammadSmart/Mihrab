@@ -201,7 +201,7 @@ final class MushafPage extends View {
                 continue;
             }
             kinds.add(0);
-            centred.add(entry.optBoolean(2, false));
+            centred.add(entry.optInt(2, 0) == 1);   // the flag is a JSON number, not a boolean
             headNames.add("");
             emptyAyahs.clear();
             JSONArray allSpans = entry.optJSONArray(3);
@@ -261,18 +261,26 @@ final class MushafPage extends View {
             c.drawRect(0, 0, w, h, fill);
         }
         ui.setColor(INK);
-        ui.setTextSize(17 * u);
-        c.drawText("الجزء " + digits(juzOf(page)), 28 * u, 24 * u, ui);
+        // .ph { top: .3%; height: 4%; left: 4%; right: 4%; align-items: center }, font 3.1cqw, .bf 4.6cqw
+        ui.setTextSize(21.7f * u);
+        // .ph is a row-reverse in an RTL page: the juz sits at the right edge, the surah name at the left
+        String juzText = "الجزء " + digits(juzOf(page));
+        c.drawText(juzText, w - 28 * u - ui.measureText(juzText), 23 * u, ui);
         if (surahEnding > 0) {
             bs.setColor(INK);
-            bs.setTextSize(20 * u);
+            bs.setTextSize(32 * u);
             String code = String.valueOf((char) (surahEnding <= 37 ? 0xfb8c + surahEnding : 0xfbd3 + surahEnding - 38));
-            c.drawText(code, w - 28 * u - bs.measureText(code), 26 * u, bs);
+            c.drawText(code, 28 * u, 23 * u, bs);
         }
         float left = 56 * u, right = w - 56 * u;
         float lineH = 55.7f * u;
         float y = 85 * u;
-        if (lines.size() < 15) y = 85 * u + (119.4f * 7f * u - lines.size() * lineH) / 2f;
+        if (lines.size() < 15) {
+            // .pl.few { height: 119.4cqw; justify-content: center } — the banner row is .l.hd (10.4cqw), not a text row
+            float content = 0;
+            for (int i = 0; i < lines.size(); i++) content += kinds.get(i) == 1 ? 72.8f * u : lineH;
+            y = 85 * u + (119.4f * 7f * u - content) / 2f;
+        }
         body.setTextSize(35.7f * u);   // .pl.pf { font-size: 5.1cqw }
         for (int i = 0; i < lines.size(); i++) {
             int kind = kinds.get(i);
@@ -336,9 +344,9 @@ final class MushafPage extends View {
             y += lineH;
         }
         ui.setColor(INK);
-        ui.setTextSize(17 * u);
+        ui.setTextSize(22.4f * u);   // .pn { font-size: 3.2cqw; top: 96.5% }
         String num = digits(page);
-        c.drawText(num, w / 2f - ui.measureText(num) / 2f, 968 * u, ui);
+        c.drawText(num, w / 2f - ui.measureText(num) / 2f, 973 * u, ui);
     }
 
     private int surahNumber(String name) {
