@@ -54,6 +54,10 @@ final class MushafPage extends View {
     private final ArrayList<String[]> lines = new ArrayList<>();
     private final ArrayList<Integer> kinds = new ArrayList<>();
     private final ArrayList<Boolean> centred = new ArrayList<>();
+    private final ArrayList<boolean[]> inPassage = new ArrayList<>();
+    private final Paint faint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean anyOutside = false;
+    private final int pSurah, pFrom, pTo;
     private final ArrayList<String> headNames = new ArrayList<>();
     private final HashSet<String> emptyAyahs = new HashSet<>();
     private int surahEnding;
@@ -160,9 +164,11 @@ final class MushafPage extends View {
         }
     }
 
-    MushafPage(Context context, int page, int inkColor, int accent) {
+    MushafPage(Context context, int page, int inkColor, int accent, int dimColor, int pSurah, int pFrom, int pTo) {
         super(context);
         this.page = page;
+        this.pSurah = pSurah; this.pFrom = pFrom; this.pTo = pTo;
+        faint.setColor(dimColor);
         this.s = 1f;
         Typeface pageType = pageFont(context, page);
         if (pageType == null) pageType = Typeface.SERIF;
@@ -191,12 +197,14 @@ final class MushafPage extends View {
                 headNames.add(QuranText.nameOf(context, entry.optInt(1, 0)));
                 centred.add(true);
                 lines.add(new String[0]);
+                inPassage.add(new boolean[0]);
                 continue;
             }
             if ("b".equals(kind)) {
                 kinds.add(2);
                 centred.add(true);
                 lines.add(new String[0]);
+                inPassage.add(new boolean[0]);
                 headNames.add("");
                 continue;
             }
@@ -214,6 +222,7 @@ final class MushafPage extends View {
                 }
             }
             ArrayList<String> segs = new ArrayList<>();
+            ArrayList<Boolean> mine = new ArrayList<>();
             JSONArray spans = entry.optJSONArray(3);
             if (spans != null) {
                 for (int j = 0; j < spans.length(); j++) {
@@ -233,14 +242,23 @@ final class MushafPage extends View {
                         StringBuilder codes = new StringBuilder();
                         for (int c = 0; c < count; c++) codes.append((char) cursor++);
                         segs.add(codes.toString());
+                        boolean inside = pSurah > 0 && surah == pSurah && ayah >= pFrom && ayah <= pTo;
+                        mine.add(inside);
+                        if (pSurah > 0 && !inside) anyOutside = true;
                     }
                     boolean opensNextLine = from == to;
                     if (to == words.size() && (opensNextLine || !emptyAyahs.contains(surah + ":" + ayah))) {
                         segs.add(String.valueOf((char) cursor++));
+                        boolean insideMark = pSurah > 0 && surah == pSurah && ayah >= pFrom && ayah <= pTo;
+                        mine.add(insideMark);
+                        if (pSurah > 0 && !insideMark) anyOutside = true;
                     }
                 }
             }
             lines.add(segs.toArray(new String[0]));
+            boolean[] flags = new boolean[mine.size()];
+            for (int q = 0; q < flags.length; q++) flags[q] = mine.get(q);
+            inPassage.add(flags);
         }
     }
 
@@ -320,25 +338,31 @@ final class MushafPage extends View {
             String[] segs = lines.get(i);
             if (segs.length == 0) { y += lineH; continue; }
             body.setColor(INK);
+            boolean[] flags = inPassage.size() > i ? inPassage.get(i) : new boolean[0];
+            boolean dimThisLine = pSurah > 0 && anyOutside && segs.length > 0;
             if (centred.get(i)) {
                 float gap = 3.57f * u;   // .1em of the page-font size
                 float total = gap * (segs.length - 1);
                 for (String g : segs) total += body.measureText(g);
                 float x = (left + right) / 2f + total / 2f;
+                int n = 0;
                 for (String g : segs) {
                     float gw = body.measureText(g);
-                    c.drawText(g, x - gw, y + lineH / 2f + 13 * u, body);
-                    x -= gw + gap;
+                    Paint pt = dimThisLine && n < flags.length && !flags[n] ? faint : body;
+                    c.drawText(g, x - gw, y + lineH / 2f + 13 * u, pt);
+                    x -= gw + gap; n++;
                 }
             } else {
                 float total = 0;
                 for (String g : segs) total += body.measureText(g);
                 float gap = segs.length > 1 ? ((right - left) - total) / (segs.length - 1) : 0;
                 float x = right;
+                int n = 0;
                 for (String g : segs) {
                     float gw = body.measureText(g);
-                    c.drawText(g, x - gw, y + lineH / 2f + 13 * u, body);
-                    x -= gw + gap;
+                    Paint pt = dimThisLine && n < flags.length && !flags[n] ? faint : body;
+                    c.drawText(g, x - gw, y + lineH / 2f + 13 * u, pt);
+                    x -= gw + gap; n++;
                 }
             }
             y += lineH;

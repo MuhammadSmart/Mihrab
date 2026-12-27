@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
         header.addView(action(dark?"فاتح":"ليلي",()->{dark=!dark;showMushafPage(page);}));
         header.addView(text(buildLabel(),10,muted,false));add(root,header);divider(root);
         float density=getResources().getDisplayMetrics().density;
-        View real=MushafPage.available(this)?new MushafPage(this,page,ink,accent):null;
+        View real=MushafPage.available(this)?new MushafPage(this,page,ink,accent,Color.parseColor(dark?"#75837B":"#85887E"),current!=null?current.s:0,current!=null?current.a:0,current!=null?current.b:0):null;
         ScrollView sc=new ScrollView(this);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         if(real!=null){sc.addView(real);return;}
         LinearLayout l=vertical();l.setPadding(dp(22),dp(8),dp(22),dp(28));sc.addView(l);
