@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
         weight(header,action("→ العودة إلى المقطع",()->{if(current!=null)showPassage(current);else render();}));
         header.addView(action(dark?"فاتح":"ليلي",()->{dark=!dark;showMushafPage(page);}));add(root,header);divider(root);
         float density=getResources().getDisplayMetrics().density;
-        View real=MushafPage.build(this,page,paper,ink,muted,accent,line,density,null,null);
+        View real=MushafPage.available(this)?new MushafPage(this,page,ink,accent):null;
         ScrollView sc=new ScrollView(this);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         if(real!=null){sc.addView(real);return;}
         LinearLayout l=vertical();l.setPadding(dp(22),dp(8),dp(22),dp(28));sc.addView(l);
