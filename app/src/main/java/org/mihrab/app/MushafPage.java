@@ -55,6 +55,7 @@ final class MushafPage extends View {
     private final ArrayList<Integer> kinds = new ArrayList<>();
     private final ArrayList<Boolean> centred = new ArrayList<>();
     private final ArrayList<String> headNames = new ArrayList<>();
+    private final HashSet<String> emptyAyahs = new HashSet<>();
     private int surahEnding;
 
     static boolean available(Context context) {
@@ -202,6 +203,16 @@ final class MushafPage extends View {
             kinds.add(0);
             centred.add(entry.optBoolean(2, false));
             headNames.add("");
+            emptyAyahs.clear();
+            JSONArray allSpans = entry.optJSONArray(3);
+            if (allSpans != null) {
+                for (int j = 0; j < allSpans.length(); j++) {
+                    JSONArray sp = allSpans.optJSONArray(j);
+                    if (sp != null && sp.length() >= 4 && sp.optInt(2) == sp.optInt(3)) {
+                        emptyAyahs.add(sp.optInt(0) + ":" + sp.optInt(1));
+                    }
+                }
+            }
             ArrayList<String> segs = new ArrayList<>();
             JSONArray spans = entry.optJSONArray(3);
             if (spans != null) {
@@ -223,7 +234,10 @@ final class MushafPage extends View {
                         for (int c = 0; c < count; c++) codes.append((char) cursor++);
                         segs.add(codes.toString());
                     }
-                    if (to == words.size() && marker != 0) segs.add(String.valueOf((char) cursor++));
+                    boolean opensNextLine = from == to;
+                    if (to == words.size() && (opensNextLine || !emptyAyahs.contains(surah + ":" + ayah))) {
+                        segs.add(String.valueOf((char) cursor++));
+                    }
                 }
             }
             lines.add(segs.toArray(new String[0]));
@@ -259,7 +273,7 @@ final class MushafPage extends View {
         float lineH = 55.7f * u;
         float y = 85 * u;
         if (lines.size() < 15) y = 85 * u + (119.4f * 7f * u - lines.size() * lineH) / 2f;
-        body.setTextSize(27 * u);
+        body.setTextSize(35.7f * u);   // .pl.pf { font-size: 5.1cqw }
         for (int i = 0; i < lines.size(); i++) {
             int kind = kinds.get(i);
             if (kind == 1) {
@@ -299,10 +313,15 @@ final class MushafPage extends View {
             if (segs.length == 0) { y += lineH; continue; }
             body.setColor(INK);
             if (centred.get(i)) {
-                StringBuilder sb = new StringBuilder();
-                for (String g : segs) { if (sb.length() > 0) sb.append(' '); sb.append(g); }
-                float tw = body.measureText(sb.toString());
-                c.drawText(sb.toString(), (left + right) / 2f - tw / 2f, y + lineH / 2f + 13 * u, body);
+                float gap = 3.57f * u;   // .1em of the page-font size
+                float total = gap * (segs.length - 1);
+                for (String g : segs) total += body.measureText(g);
+                float x = (left + right) / 2f + total / 2f;
+                for (String g : segs) {
+                    float gw = body.measureText(g);
+                    c.drawText(g, x - gw, y + lineH / 2f + 13 * u, body);
+                    x -= gw + gap;
+                }
             } else {
                 float total = 0;
                 for (String g : segs) total += body.measureText(g);
