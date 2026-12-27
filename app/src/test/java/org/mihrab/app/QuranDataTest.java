@@ -112,4 +112,19 @@ public class QuranDataTest {
             if (prev[0] == cur[0]) assertTrue("overlapping passages in surah " + cur[0], cur[1] > prev[2]);
         }
     }
+
+    @Test public void surahIndexCoversEverySurahWithItsAyahCount() throws Exception {
+        JSONArray all = new JSONArray(new String(
+                Files.readAllBytes(new File(ASSETS, "surahs.json").toPath()), StandardCharsets.UTF_8));
+        assertEquals(SURAHS, all.length());
+        int total = 0;
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject s = all.getJSONObject(i);
+            assertEquals(i + 1, s.getInt("n"));
+            assertFalse("empty surah name " + s.getInt("n"), s.getString("name").trim().isEmpty());
+            assertTrue("surah " + s.getInt("n") + " has no ayat", s.getInt("ayahs") > 0);
+            total += s.getInt("ayahs");
+        }
+        assertEquals(AYAHS, total);
+    }
 }
