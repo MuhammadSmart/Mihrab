@@ -37,6 +37,8 @@ final class MushafPage extends View {
     private static JSONObject pages;
     private static final HashMap<Integer, Typeface> pageFonts = new HashMap<>();
     private static Typeface bsml;
+    private static android.graphics.Bitmap frameBmp;
+    private static android.graphics.Bitmap bannerBmp;
 
     private final int page;
     private final float s;          // one print unit (700 wide paper) in pixels
@@ -123,6 +125,14 @@ final class MushafPage extends View {
         return out;
     }
 
+    private static android.graphics.Bitmap bitmap(Context context, String path) {
+        try (InputStream in = context.getAssets().open(path)) {
+            return android.graphics.BitmapFactory.decodeStream(in);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static JSONObject fixTable(Context context) {
         try (InputStream in = context.getAssets().open("mushaf/glyph-fix.json")) {
             return new JSONObject(readAll(in));
@@ -143,6 +153,8 @@ final class MushafPage extends View {
         ui.setTypeface(Typeface.SANS_SERIF);
         ink.setColor(inkColor);
         setBackgroundColor(Color.TRANSPARENT);
+        if (frameBmp == null) frameBmp = bitmap(context, "mushaf/frame.png");
+        if (bannerBmp == null) bannerBmp = bitmap(context, "mushaf/banner.png");
         build(context, accent);
     }
 
@@ -210,64 +222,43 @@ final class MushafPage extends View {
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
         float u = w / 700f;                 // one print unit
-        fill.setStyle(Paint.Style.FILL);
-        stroke.setStyle(Paint.Style.STROKE);
-
-        // the paper and the stacked-sheet shadow of the binding
-        fill.setColor(Color.parseColor("#A7A89E"));
-        c.drawRect(w - 6 * u, 4 * u, w, h, fill);
-        fill.setColor(Color.parseColor("#F4F3EC"));
-        c.drawRect(w - 8 * u, 2 * u, w - 2 * u, h - 2 * u, fill);
-        fill.setColor(PAPER);
-        c.drawRect(0, 0, w - 8 * u, h - 6 * u, fill);
-
-        // ornament bands
-        band(c, 10 * u, 44 * u, w - 10 * u, 78 * u, true, u);
-        band(c, 10 * u, h - 70 * u, w - 10 * u, h - 36 * u, true, u);
-        band(c, 10 * u, 44 * u, 44 * u, h - 36 * u, false, u);
-        band(c, w - 44 * u, 44 * u, w - 10 * u, h - 36 * u, false, u);
-        corner(c, 10 * u, 44 * u, 1, 1, u);
-        corner(c, w - 49 * u, 44 * u, -1, 1, u);
-        corner(c, w - 49 * u, h - 70 * u, -1, -1, u);
-        corner(c, 10 * u, h - 70 * u, 1, -1, u);
-
-        // inner double rule
-        stroke.setColor(DARK);
-        stroke.setStrokeWidth(Math.max(2f, 2.5f * u));
-        c.drawRect(44 * u, 78 * u, w - 44 * u, h - 78 * u, stroke);
-        stroke.setStrokeWidth(Math.max(1f, u));
-        c.drawRect(48 * u, 82 * u, w - 52 * u, h - 82 * u, stroke);
-
-        // header cartouches: juz, and the surah the page ends in
-        cartouche(c, 50 * u, 46 * u, 180 * u, 30 * u, u);
+        if (frameBmp != null) {
+            c.drawBitmap(frameBmp, null, new RectF(0, 0, w, h), null);
+        } else {
+            fill.setColor(PAPER);
+            c.drawRect(0, 0, w, h, fill);
+        }
         ui.setColor(INK);
         ui.setTextSize(17 * u);
-        c.drawText("الجزء " + digits(juzOf(page)), 60 * u, 66 * u, ui);
+        c.drawText("الجزء " + digits(juzOf(page)), 28 * u, 24 * u, ui);
         if (surahEnding > 0) {
-            cartouche(c, w - 230 * u, 46 * u, 180 * u, 30 * u, u);
             bs.setColor(INK);
             bs.setTextSize(20 * u);
             String code = String.valueOf((char) (surahEnding <= 37 ? 0xfb8c + surahEnding : 0xfbd3 + surahEnding - 38));
-            c.drawText(code, w - 60 * u - bs.measureText(code), 68 * u, bs);
+            c.drawText(code, w - 28 * u - bs.measureText(code), 26 * u, bs);
         }
-
-        // the text column
         float left = 56 * u, right = w - 56 * u;
         float lineH = 55.7f * u;
         float y = 85 * u;
+        if (lines.size() < 15) y = 85 * u + (119.4f * 7f * u - lines.size() * lineH) / 2f;
         body.setTextSize(27 * u);
-        bs.setTextSize(26 * u);
         for (int i = 0; i < lines.size(); i++) {
             int kind = kinds.get(i);
-            if (kind == 1) {                       // surah banner
-                banner(c, left, y + 4 * u, right, y + 50 * u, headNames.get(i), u);
-                y += 62 * u;
+            if (kind == 1) {
+                float bh = 72.8f * u;
+                if (bannerBmp != null) c.drawBitmap(bannerBmp, null, new RectF(left, y, right, y + bh), null);
+                bs.setColor(Color.parseColor("#07200F"));
+                bs.setTextSize(26 * u);
+                String code = surahGlyph(headNames.get(i));
+                c.drawText(code, (left + right) / 2f - bs.measureText(code) / 2f, y + bh / 2f + 9 * u, bs);
+                y += bh;
                 continue;
             }
-            if (kind == 2) {                       // basmala row in the Complex's own glyphs
-                String g = "\uFB51\uFB52\uFB53";
+            if (kind == 2) {
                 bs.setColor(INK);
-                c.drawText(g, (left + right) / 2f - bs.measureText(g) / 2f, y + 38 * u, bs);
+                bs.setTextSize(39.2f * u);
+                String g = "\uFB51\uFB52\uFB53";
+                c.drawText(g, (left + right) / 2f - bs.measureText(g) / 2f, y + lineH / 2f + 13 * u, bs);
                 y += lineH;
                 continue;
             }
@@ -278,7 +269,7 @@ final class MushafPage extends View {
                 StringBuilder sb = new StringBuilder();
                 for (String g : segs) { if (sb.length() > 0) sb.append(' '); sb.append(g); }
                 float tw = body.measureText(sb.toString());
-                c.drawText(sb.toString(), (left + right) / 2f - tw / 2f, y + 40 * u, body);
+                c.drawText(sb.toString(), (left + right) / 2f - tw / 2f, y + lineH / 2f + 13 * u, body);
             } else {
                 float total = 0;
                 for (String g : segs) total += body.measureText(g);
@@ -286,19 +277,25 @@ final class MushafPage extends View {
                 float x = right;
                 for (String g : segs) {
                     float gw = body.measureText(g);
-                    c.drawText(g, x - gw, y + 40 * u, body);
+                    c.drawText(g, x - gw, y + lineH / 2f + 13 * u, body);
                     x -= gw + gap;
                 }
             }
             y += lineH;
         }
-
-        // the page number, in the print's place, in a cartouche
-        cartouche(c, w / 2f - 30 * u, h - 70 * u, 60 * u, 32 * u, u);
-        digits.setColor(INK);
-        digits.setTextSize(17 * u);
+        ui.setColor(INK);
+        ui.setTextSize(17 * u);
         String num = digits(page);
-        c.drawText(num, w / 2f - digits.measureText(num) / 2f, h - 47 * u, digits);
+        c.drawText(num, w / 2f - ui.measureText(num) / 2f, 968 * u, ui);
+    }
+
+    private String surahGlyph(String name) {
+        for (int i = 1; i <= 114; i++) {
+            if (QuranText.nameOf(getContext(), i).equals(name)) {
+                return String.valueOf((char) (i <= 37 ? 0xfb8c + i : 0xfbd3 + i - 38));
+            }
+        }
+        return name;
     }
 
     private void band(Canvas c, float x0, float y0, float x1, float y1, boolean horizontal, float u) {
