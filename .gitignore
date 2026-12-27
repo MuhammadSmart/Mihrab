@@ -17,3 +17,7 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+
+# Mushaf page fonts, page layout and glyph corrections - added only for the personal build,
+# never committed to this public repository (see docs/MUSHAF_PAGE.md).
+app/src/main/assets/mushaf/
