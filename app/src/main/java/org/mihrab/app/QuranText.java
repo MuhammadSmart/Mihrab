@@ -39,6 +39,19 @@ final class QuranText {
         return hit;
     }
 
+    /** The surah's name as the bundled text gives it. */
+    static String nameOf(Context context, int surah) {
+        try {
+            JSONArray all = new JSONArray(read(context, "surahs.json"));
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject o = all.getJSONObject(i);
+                if (o.getInt("n") == surah) return o.getString("name");
+            }
+        } catch (Exception ignored) {
+        }
+        return "سورة " + surah;
+    }
+
     /** Whether the surah carries a basmala rendered separately from ayah 1. */
     static boolean hasBasmala(Context context, int surah) {
         try {
